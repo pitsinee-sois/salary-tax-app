@@ -383,6 +383,11 @@
         .hero-note:empty { display: none; }
         .ot-chart canvas { max-width: 100%; }
         @media (max-width: 860px) { #themeText { display: none; } }
+        .acc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+        #dashboardTab .acc-grid .tax-box { flex-direction: column; align-items: flex-start; }
+        .slip-sign-grid { grid-template-columns: 1fr 1fr; }
+        @media (max-width: 860px) { .acc-grid { grid-template-columns: 1fr 1fr; } }
+        @media (max-width: 420px) { .acc-grid { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
@@ -457,6 +462,7 @@
                         <div class="slip-row-item"><span>หักลางาน/อื่นๆ</span> <span id="slipLeave" style="color:#e11d48;">0.00</span></div>
                         <div class="slip-row-item"><span>ประกันสังคม</span> <span id="slipSS" style="color:#e11d48;">0.00</span></div>
                         <div class="slip-row-item"><span>สำรองเลี้ยงชีพ</span> <span id="slipPvf" style="color:#e11d48;">0.00</span></div>
+                        <div class="slip-row-item"><span>ภาษีเงินได้</span> <span id="slipWht" style="color:#e11d48;">0.00</span></div>
                     </div>
                 </div>
 
@@ -466,8 +472,13 @@
                 </div>
 
                 <div class="slip-footer-grid">
-                    <div>รายได้สะสม<br><span id="slipAccGross" style="font-weight:800; color:#9d174d;">0.00</span></div>
+                    <div>เงินได้สะสม<br><span id="slipAccGross" style="font-weight:800; color:#9d174d;">0.00</span></div>
+                    <div>ภาษีสะสม<br><span id="slipAccTax" style="font-weight:800; color:#e11d48;">0.00</span></div>
                     <div>ประกันสังคมสะสม<br><span id="slipAccSS" style="font-weight:800; color:#e11d48;">0.00</span></div>
+                    <div>สำรองเลี้ยงชีพสะสม<br><span id="slipAccPvf" style="font-weight:800; color:#e11d48;">0.00</span></div>
+                </div>
+
+                <div class="slip-footer-grid slip-sign-grid">
                     <div>รวมรายได้สุทธิ<br><span id="slipNetTotal" style="font-weight:800; color:#be123c; font-size:1.05rem;">0.00</span></div>
                     <div>ผู้รับเงิน<br><span style="font-size:0.75rem; color:#be185d;">(ลงชื่อแล้ว)</span></div>
                 </div>
@@ -573,10 +584,20 @@
             </section>
             
             <div class="card">
+                <h3><span>สรุปยอดสะสม <small id="sumPeriod" style="font-weight:500; color:var(--text-muted);"></small></span></h3>
+                <div class="acc-grid">
+                    <div class="tax-box"><span class="tax-label">เงินได้สะสม</span><span class="tax-value" id="sumGross">0.00</span></div>
+                    <div class="tax-box"><span class="tax-label">ภาษีสะสม</span><span class="tax-value" id="sumTax">0.00</span></div>
+                    <div class="tax-box"><span class="tax-label">ประกันสังคมสะสม</span><span class="tax-value" id="sumSS">0.00</span></div>
+                    <div class="tax-box"><span class="tax-label">กองทุนสำรองเลี้ยงชีพสะสม</span><span class="tax-value" id="sumPvf">0.00</span></div>
+                </div>
+            </div>
+
+            <div class="card">
                 <h3 style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <span>ประเมินภาษีเงินได้ประจำปี (ภ.ง.ด. 91)</span>
                     <div style="display:flex; align-items:center; gap:8px; font-size:0.95rem; font-weight:normal;">
-                        <label for="withholdingTaxIn" style="margin:0; font-size:0.95rem; color:var(--text-muted);">ภาษีหัก ณ ที่จ่ายสะสม:</label>
+                        <label for="withholdingTaxIn" style="margin:0; font-size:0.95rem; color:var(--text-muted);">ภาษีหักไว้อื่น (ที่ไม่ได้กรอกรายเดือน):</label>
                         <input type="number" id="withholdingTaxIn" value="0" min="0" step="any" style="width:130px; padding:8px 12px; font-size:1rem; border-radius:12px;" placeholder="0.00">
                     </div>
                 </h3>
@@ -589,6 +610,7 @@
                     <div class="tax-box"><span class="tax-label">หักลดหย่อนอื่นๆ (ที่กรอกด้านล่าง)</span><span class="tax-value deduct">- <span id="taxExtraDed">0.00</span></span></div>
                     <div class="tax-box"><span class="tax-label">เงินได้สุทธิ (ฐานภาษี)</span><span class="tax-value" id="taxNetIncome">0.00</span></div>
                     <div class="tax-box"><span class="tax-label">ภาษีตามอัตราก้าวหน้า</span><span class="tax-value" id="taxBeforeWht">0.00</span><small class="field-hint" id="taxBracket">อยู่ในช่วงยกเว้นภาษี</small></div>
+                    <div class="tax-box"><span class="tax-label">หักภาษี ณ ที่จ่ายแล้วทั้งปี</span><span class="tax-value deduct">- <span id="taxWhtTotal">0.00</span></span><small class="field-hint">ยอดหักรายเดือนรวมกับช่อง "ภาษีหักไว้อื่น" ด้านบน หากกรอกรายเดือนครบแล้ว ให้ใส่ช่องนั้นเป็น 0 เพื่อไม่ให้นับซ้ำ</small></div>
                     <div class="tax-box tax-total-box"><span class="tax-label" id="taxFinalLabel" style="color: #be123c; font-weight: 800;">ภาษีที่ต้องชำระสุทธิ</span><span class="tax-value" id="taxAmount">0.00 บาท</span></div>
                     <details class="tax-extra" id="taxExtraDetails" style="grid-column: 1 / -1;">
                         <summary>ค่าลดหย่อนเพิ่มเติม (คู่สมรส บุตร บิดามารดา ประกัน ดอกเบี้ยบ้าน ฯลฯ)</summary>
@@ -666,9 +688,12 @@
                         <div class="form-group"><label for="leaveIn">หักลางาน/อื่นๆ</label><input type="number" id="leaveIn" value="0" min="0" step="any" placeholder="0"></div>
                         <div class="form-group"><label for="ssIn">หักประกันสังคม</label><input type="number" id="ssIn" value="0" min="0" step="any" placeholder="0"></div>
                     </div>
-                    <div class="form-group">
+                    <div style="display:flex; gap:15px;">
+                        <div class="form-group">
                         <label for="pvfIn">หักสำรองเลี้ยงชีพ</label>
                         <input type="number" id="pvfIn" value="600" min="0" step="any" placeholder="600">
+                    </div>
+                        <div class="form-group"><label for="whtIn">หักภาษีเงินได้</label><input type="number" id="whtIn" value="0" min="0" step="any" placeholder="0"></div>
                     </div>
                 </div>
 
@@ -859,7 +884,7 @@
         let chartHasOT = false;
 
         const monthsTH = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
-        const INCOME_FIELD_IDS = ['baseIn','licenseIn','houseIn','foodDaysIn','allowanceDaysIn','welfareIn','leaveIn','ssIn','pvfIn','ot15h','ot15m','ot20h','ot20m','ot30h','ot30m','ot60h','ot60m'];
+        const INCOME_FIELD_IDS = ['baseIn','licenseIn','houseIn','foodDaysIn','allowanceDaysIn','welfareIn','leaveIn','ssIn','pvfIn','whtIn','ot15h','ot15m','ot20h','ot20m','ot30h','ot30m','ot60h','ot60m'];
         const TAX_INPUT_IDS = ['withholdingTaxIn','exSpouse','exChildren','exParents','exLife','exHealth','exParentHealth','exMortgage','exOther'];
 
         function checkAutoTheme() {
@@ -965,17 +990,15 @@
             document.getElementById('slipPvf').innerText = c.pvf.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
 
             document.getElementById('slipGrossTotal').innerText = c.grossIncome.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ฿';
-            const totalDeduct = c.leave + c.ss + c.pvf;
+            const totalDeduct = c.leave + c.ss + c.pvf + c.wht;
             document.getElementById('slipDeductTotal').innerText = totalDeduct.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ฿';
 
-            let accGross = 0, accSS = 0;
-            for(let i=0; i<=parseInt(m); i++) {
-                const tempC = calculateMonth(i);
-                accGross += tempC.grossIncome;
-                accSS += tempC.ss;
-            }
-            document.getElementById('slipAccGross').innerText = accGross.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
-            document.getElementById('slipAccSS').innerText = accSS.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
+            const acc = accumulate(parseInt(m));
+            document.getElementById('slipAccGross').innerText = fmt(acc.gross);
+            document.getElementById('slipAccTax').innerText = fmt(acc.tax);
+            document.getElementById('slipAccSS').innerText = fmt(acc.ss);
+            document.getElementById('slipAccPvf').innerText = fmt(acc.pvf);
+            document.getElementById('slipWht').innerText = fmt(c.wht);
             document.getElementById('slipNetTotal').innerText = c.netIncome.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ฿';
 
             document.getElementById('slipDirtyNote').style.display = formDirty ? 'block' : 'none';
@@ -1239,6 +1262,7 @@
             document.getElementById('leaveIn').value = data.leave ?? 0;
             document.getElementById('ssIn').value = data.ss ?? 0;
             document.getElementById('pvfIn').value = data.pvf ?? 600;
+            document.getElementById('whtIn').value = data.wht ?? 0;
             document.getElementById('ot15h').value = data.ot15h ?? 0;
             document.getElementById('ot15m').value = data.ot15m ?? 0;
             document.getElementById('ot20h').value = data.ot20h ?? 0;
@@ -1265,6 +1289,7 @@
                 leave: parseFloat(document.getElementById('leaveIn').value) || 0,
                 ss: parseFloat(document.getElementById('ssIn').value) || 0,
                 pvf: parseFloat(document.getElementById('pvfIn').value) || 0,
+                wht: parseFloat(document.getElementById('whtIn').value) || 0,
                 ot15h: parseFloat(document.getElementById('ot15h').value) || 0,
                 ot15m: parseFloat(document.getElementById('ot15m').value) || 0,
                 ot20h: parseFloat(document.getElementById('ot20h').value) || 0,
@@ -1323,7 +1348,8 @@
             const welfare = raw.welfare || 0;
             const leave = raw.leave || 0;
             const ss = raw.ss || 0;
-            const hasData = ['base','license','house','foodDays','allowanceDays','welfare','leave','ss','ot15h','ot15m','ot20h','ot20m','ot30h','ot30m','ot60h','ot60m'].some(k => (raw[k] || 0) > 0);
+            const wht = raw.wht || 0;
+            const hasData = ['base','license','house','foodDays','allowanceDays','welfare','leave','ss','wht','ot15h','ot15m','ot20h','ot20m','ot30h','ot30m','ot60h','ot60m'].some(k => (raw[k] || 0) > 0);
             const pvf = hasData ? (raw.pvf !== undefined ? raw.pvf : 600) : 0;
 
             const baseIncome = base + license + house + foodMoney + allowanceMoney + welfare;
@@ -1337,10 +1363,10 @@
             const totalOtHours = h15 + h20 + h30 + h60;
             const totalOtMoney = (h15 * 1.5 * hourlyRate) + (h20 * 2.0 * hourlyRate) + (h30 * 3.0 * hourlyRate) + (h60 * 6.0 * hourlyRate);
             const grossIncome = baseIncome + totalOtMoney;
-            const netIncome = grossIncome - leave - ss - pvf;
+            const netIncome = grossIncome - leave - ss - pvf - wht;
 
             return { 
-                base, license, house, foodDays, foodMoney, allowanceDays, allowanceMoney, welfare, leave, ss, pvf,
+                base, license, house, foodDays, foodMoney, allowanceDays, allowanceMoney, welfare, leave, ss, pvf, wht,
                 baseIncome, grossIncome, netIncome, totalOtHours, totalOtMoney, h15, h20, h30, h60 
             };
         }
@@ -1351,6 +1377,16 @@
             renderHero();
         }
 
+        function accumulate(upTo) {
+            const t = { gross: 0, tax: 0, ss: 0, pvf: 0 };
+            for (let i = 0; i <= upTo; i++) {
+                const c = calculateMonth(i);
+                t.gross += c.grossIncome; t.tax += c.wht; t.ss += c.ss; t.pvf += c.pvf;
+            }
+            t.tax += Math.max(0, parseFloat(document.getElementById('withholdingTaxIn').value) || 0);
+            return t;
+        }
+
         function renderHero() {
             const m = parseInt(document.getElementById('monthSelect').value);
             const c = calculateMonth(m);
@@ -1358,10 +1394,14 @@
             const set = (id, v) => { document.getElementById(id).innerText = v; };
             set('heroMonth', `${monthsTH[m]} ${currentYear + 543}`);
             set('heroNet', f(c.netIncome));
+            const acc = accumulate(m);
+            set('sumPeriod', m === 0 ? monthsTH[0] : `${monthsTH[0]} – ${monthsTH[m]}`);
+            set('sumGross', f(acc.gross)); set('sumTax', f(acc.tax));
+            set('sumSS', f(acc.ss)); set('sumPvf', f(acc.pvf));
             set('heroGross', f(c.grossIncome));
             set('heroOt', f(c.totalOtMoney));
             set('heroOtHours', `${c.totalOtHours.toFixed(1)} ชม.`);
-            set('heroDeduct', f(c.leave + c.ss + c.pvf));
+            set('heroDeduct', f(c.leave + c.ss + c.pvf + c.wht));
             set('heroYtd', document.getElementById('totalNet').innerText);
             const refund = document.getElementById('taxFinalLabel').innerText.includes('คืน');
             set('heroTaxLabel', refund ? 'ภาษีที่ควรได้คืนทั้งปี' : 'ภาษีที่ต้องจ่ายทั้งปี');
@@ -1455,7 +1495,7 @@
             const tbody = document.getElementById('tableBody');
             const openSet = new Set([...document.querySelectorAll('.breakdown-row.show')].map(el => el.id));
             tbody.innerHTML = '';
-            let totalBaseSum = 0, totalHoursSum = 0, totalOtSum = 0, totalNetSum = 0, totalSSSum = 0, totalGrossSum = 0, totalPvfSum = 0;
+            let totalBaseSum = 0, totalHoursSum = 0, totalOtSum = 0, totalNetSum = 0, totalSSSum = 0, totalGrossSum = 0, totalPvfSum = 0, totalWhtSum = 0;
             const today = new Date();
             const isCurrentYear = currentYear === today.getFullYear();
             const currentMonthIdx = today.getMonth();
@@ -1464,7 +1504,7 @@
                 const c = calculateMonth(i);
                 totalBaseSum += c.baseIncome; totalHoursSum += c.totalOtHours;
                 totalOtSum += c.totalOtMoney; totalNetSum += c.netIncome;
-                totalSSSum += c.ss; totalGrossSum += c.grossIncome; totalPvfSum += c.pvf;
+                totalSSSum += c.ss; totalGrossSum += c.grossIncome; totalPvfSum += c.pvf; totalWhtSum += c.wht;
 
                 const tr = document.createElement('tr');
                 tr.tabIndex = 0; tr.setAttribute('role', 'button');
@@ -1504,6 +1544,7 @@
                                 <div class="breakdown-item"><span>หักลางาน/อื่นๆ:</span> <span style="color:#e11d48;">- ${c.leave.toLocaleString()} ฿</span></div>
                                 <div class="breakdown-item"><span>หักประกันสังคม:</span> <span style="color:#e11d48;">- ${c.ss.toLocaleString()} ฿</span></div>
                                 <div class="breakdown-item"><span>หักสำรองเลี้ยงชีพ:</span> <span style="color:#e11d48;">- ${c.pvf.toLocaleString()} ฿</span></div>
+                                <div class="breakdown-item"><span>หักภาษีเงินได้:</span> <span style="color:#e11d48;">- ${c.wht.toLocaleString()} ฿</span></div>
                                 <div style="margin-top:10px; border-top:1px dashed var(--border-color); padding-top:5px;" class="breakdown-item"><strong>รับสุทธิ:</strong> <strong style="color:var(--color-primary-hover);">${c.netIncome.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2})} ฿</strong></div>
                             </div>
                         </div>
@@ -1542,7 +1583,9 @@
             else if (taxableIncome > 300000) tax += (taxableIncome - 300000) * 0.10 + 7500;
             else if (taxableIncome > 150000) tax += (taxableIncome - 150000) * 0.05;
 
-            const withholding = parseFloat(document.getElementById('withholdingTaxIn').value) || 0;
+            const carried = Math.max(0, parseFloat(document.getElementById('withholdingTaxIn').value) || 0);
+            const withholding = totalWhtSum + carried;
+            document.getElementById('taxWhtTotal').innerText = fmt(withholding);
             const finalTaxNet = tax - withholding;
             document.getElementById('taxExtraDed').innerText = fmt(extraDeduct);
             document.getElementById('taxNetIncome').innerText = fmt(taxableIncome);
@@ -1609,16 +1652,16 @@
             const m = parseInt(document.getElementById('monthSelect').value);
             const p = m > 0 && yearlyData[m - 1];
             if (!p) { showPopup("ไม่มีข้อมูลเดือนก่อนหน้า", "⚠️"); return; }
-            const map = {baseIn:'base', licenseIn:'license', houseIn:'house', welfareIn:'welfare', ssIn:'ss', pvfIn:'pvf', foodDaysIn:'foodDays', allowanceDaysIn:'allowanceDays'};
+            const map = {baseIn:'base', licenseIn:'license', houseIn:'house', welfareIn:'welfare', ssIn:'ss', pvfIn:'pvf', whtIn:'wht', foodDaysIn:'foodDays', allowanceDaysIn:'allowanceDays'};
             for (const [id, k] of Object.entries(map)) document.getElementById(id).value = p[k] ?? 0;
             markDirty(); updateOtDonutChart();
         };
 
         window.exportCSV = function() {
-            const rows = [['เดือน','เงินเดือน','ใบประกอบ','ที่พัก/อื่นๆ','ค่าอาหาร','เบี้ยเลี้ยง','สวัสดิการ','ชม.OT','เงิน OT','รายได้รวม','หักลา','ประกันสังคม','สำรองเลี้ยงชีพ','รับสุทธิ']];
+            const rows = [['เดือน','เงินเดือน','ใบประกอบ','ที่พัก/อื่นๆ','ค่าอาหาร','เบี้ยเลี้ยง','สวัสดิการ','ชม.OT','เงิน OT','รายได้รวม','หักลา','ประกันสังคม','สำรองเลี้ยงชีพ','ภาษีเงินได้','รับสุทธิ']];
             for (let i = 0; i < 12; i++) {
                 const c = calculateMonth(i);
-                rows.push([monthsTH[i], c.base, c.license, c.house, c.foodMoney, c.allowanceMoney, c.welfare, c.totalOtHours.toFixed(2), c.totalOtMoney.toFixed(2), c.grossIncome.toFixed(2), c.leave, c.ss, c.pvf, c.netIncome.toFixed(2)]);
+                rows.push([monthsTH[i], c.base, c.license, c.house, c.foodMoney, c.allowanceMoney, c.welfare, c.totalOtHours.toFixed(2), c.totalOtMoney.toFixed(2), c.grossIncome.toFixed(2), c.leave, c.ss, c.pvf, c.wht, c.netIncome.toFixed(2)]);
             }
             const csv = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
             const a = document.createElement('a');
