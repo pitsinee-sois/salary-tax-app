@@ -460,6 +460,7 @@
                     <div class="slip-col">
                         <h4>รายการหัก</h4>
                         <div class="slip-row-item"><span>หักลางาน/อื่นๆ</span> <span id="slipLeave" style="color:#e11d48;">0.00</span></div>
+                        <div class="slip-row-item"><span>หักอื่นๆ</span> <span id="slipOther" style="color:#e11d48;">0.00</span></div>
                         <div class="slip-row-item"><span>ประกันสังคม</span> <span id="slipSS" style="color:#e11d48;">0.00</span></div>
                         <div class="slip-row-item"><span>สำรองเลี้ยงชีพ</span> <span id="slipPvf" style="color:#e11d48;">0.00</span></div>
                         <div class="slip-row-item"><span>ภาษีเงินได้</span> <span id="slipWht" style="color:#e11d48;">0.00</span></div>
@@ -693,8 +694,9 @@
                         <label for="pvfIn">หักสำรองเลี้ยงชีพ</label>
                         <input type="number" id="pvfIn" value="600" min="0" step="any" placeholder="600">
                     </div>
-                        <div class="form-group"><label for="whtIn">หักภาษีเงินได้</label><input type="number" id="whtIn" value="0" min="0" step="any" placeholder="0"></div>
+                        <div class="form-group"><label for="whtIn">หักภาษีเงินได้</label><input type="number" id="whtIn" value="0" min="0" step="any" placeholder="0"><span class="field-hint" id="whtHint"></span><button type="button" id="whtAutoBtn" class="btn btn-secondary" style="padding:6px 10px;font-size:.85rem;margin:6px 0 0">คำนวณใหม่</button></div>
                     </div>
+                    <div class="form-group"><label for="otherDedIn">หักอื่นๆ (เช่น สวัสดิการเพื่อคำนวณภาษี)</label><input type="number" id="otherDedIn" value="0" min="0" step="any" placeholder="0"><span class="field-hint">หักจากเงินสุทธิ แต่ไม่ลดฐานภาษี ส่วน "หักลางาน" จะลดฐานภาษี</span></div>
                 </div>
 
                 <div class="card" style="margin-bottom:0;">
@@ -884,7 +886,7 @@
         let chartHasOT = false;
 
         const monthsTH = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
-        const INCOME_FIELD_IDS = ['baseIn','licenseIn','houseIn','foodDaysIn','allowanceDaysIn','welfareIn','leaveIn','ssIn','pvfIn','whtIn','ot15h','ot15m','ot20h','ot20m','ot30h','ot30m','ot60h','ot60m'];
+        const INCOME_FIELD_IDS = ['baseIn','licenseIn','houseIn','foodDaysIn','allowanceDaysIn','welfareIn','leaveIn','ssIn','pvfIn','whtIn','otherDedIn','ot15h','ot15m','ot20h','ot20m','ot30h','ot30m','ot60h','ot60m'];
         const TAX_INPUT_IDS = ['withholdingTaxIn','exSpouse','exChildren','exParents','exLife','exHealth','exParentHealth','exMortgage','exOther'];
 
         function checkAutoTheme() {
@@ -990,7 +992,7 @@
             document.getElementById('slipPvf').innerText = c.pvf.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
 
             document.getElementById('slipGrossTotal').innerText = c.grossIncome.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ฿';
-            const totalDeduct = c.leave + c.ss + c.pvf + c.wht;
+            const totalDeduct = c.leave + c.otherDed + c.ss + c.pvf + c.wht;
             document.getElementById('slipDeductTotal').innerText = totalDeduct.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ฿';
 
             const acc = accumulate(parseInt(m));
@@ -999,6 +1001,7 @@
             document.getElementById('slipAccSS').innerText = fmt(acc.ss);
             document.getElementById('slipAccPvf').innerText = fmt(acc.pvf);
             document.getElementById('slipWht').innerText = fmt(c.wht);
+            document.getElementById('slipOther').innerText = fmt(c.otherDed);
             document.getElementById('slipNetTotal').innerText = c.netIncome.toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ฿';
 
             document.getElementById('slipDirtyNote').style.display = formDirty ? 'block' : 'none';
@@ -1082,6 +1085,26 @@
             const el = document.getElementById(id);
             if (el) el.addEventListener('input', () => { markDirty(); updateOtDonutChart(); });
         });
+        let whtManualFlag = false;
+        function readFormRaw() {
+            const r = {};
+            INCOME_FIELD_IDS.forEach(id => { r[id] = Math.max(0, parseFloat(document.getElementById(id).value) || 0); });
+            return { base: r.baseIn, license: r.licenseIn, house: r.houseIn, foodDays: r.foodDaysIn, allowanceDays: r.allowanceDaysIn,
+                welfare: r.welfareIn, otherDed: r.otherDedIn, leave: r.leaveIn, ss: r.ssIn, pvf: r.pvfIn,
+                ot15h: r.ot15h, ot15m: r.ot15m, ot20h: r.ot20h, ot20m: r.ot20m, ot30h: r.ot30h, ot30m: r.ot30m, ot60h: r.ot60h, ot60m: r.ot60m };
+        }
+        function refreshAutoWht() {
+            const hint = document.getElementById('whtHint');
+            if (!whtManualFlag) {
+                const m = parseInt(document.getElementById('monthSelect').value);
+                const raw = readFormRaw();
+                document.getElementById('whtIn').value = calcCore(raw).grossIncome > 0 ? autoWht(m, raw) : 0;
+            }
+            hint.innerText = whtManualFlag ? 'กรอกเอง — กด "คำนวณใหม่" เพื่อใช้ค่าอัตโนมัติ' : 'คำนวณอัตโนมัติจากรายได้ทั้งปี (แก้ตัวเลขได้)';
+        }
+        INCOME_FIELD_IDS.filter(id => id !== 'whtIn').forEach(id => document.getElementById(id).addEventListener('input', refreshAutoWht));
+        document.getElementById('whtIn').addEventListener('input', () => { whtManualFlag = true; refreshAutoWht(); });
+        document.getElementById('whtAutoBtn').addEventListener('click', () => { whtManualFlag = false; refreshAutoWht(); markDirty(); });
         let lastMonth = document.getElementById('monthSelect').value;
         document.getElementById('monthSelect').addEventListener('change', (e) => {
             if (formDirty && !confirm('มีข้อมูลที่ยังไม่บันทึก ต้องการทิ้งใช่ไหม?')) { e.target.value = lastMonth; return; }
@@ -1095,7 +1118,7 @@
             updateOtDonutChart();
         });
         document.getElementById('otViewSelect').addEventListener('change', () => updateOtDonutChart());
-        TAX_INPUT_IDS.forEach(id => document.getElementById(id).addEventListener('input', () => { markTaxDirty(); renderTableAndTax(); renderHero(); }));
+        TAX_INPUT_IDS.forEach(id => document.getElementById(id).addEventListener('input', () => { markTaxDirty(); refreshAutoWht(); renderTableAndTax(); renderHero(); }));
         document.querySelectorAll('[data-month-step]').forEach(btn => btn.addEventListener('click', () => {
             const sel = document.getElementById('monthSelect');
             const next = Math.min(11, Math.max(0, parseInt(sel.value) + parseInt(btn.dataset.monthStep)));
@@ -1262,7 +1285,10 @@
             document.getElementById('leaveIn').value = data.leave ?? 0;
             document.getElementById('ssIn').value = data.ss ?? 0;
             document.getElementById('pvfIn').value = data.pvf ?? 600;
+            whtManualFlag = isWhtManual(data);
             document.getElementById('whtIn').value = data.wht ?? 0;
+            document.getElementById('otherDedIn').value = data.otherDed ?? 0;
+            refreshAutoWht();
             document.getElementById('ot15h').value = data.ot15h ?? 0;
             document.getElementById('ot15m').value = data.ot15m ?? 0;
             document.getElementById('ot20h').value = data.ot20h ?? 0;
@@ -1290,6 +1316,8 @@
                 ss: parseFloat(document.getElementById('ssIn').value) || 0,
                 pvf: parseFloat(document.getElementById('pvfIn').value) || 0,
                 wht: parseFloat(document.getElementById('whtIn').value) || 0,
+                whtManual: whtManualFlag,
+                otherDed: parseFloat(document.getElementById('otherDedIn').value) || 0,
                 ot15h: parseFloat(document.getElementById('ot15h').value) || 0,
                 ot15m: parseFloat(document.getElementById('ot15m').value) || 0,
                 ot20h: parseFloat(document.getElementById('ot20h').value) || 0,
@@ -1336,8 +1364,7 @@
             }
         });
 
-        function calculateMonth(m) {
-            const raw = yearlyData[m] || {};
+        function calcCore(raw) {
             const base = raw.base || 0;
             const license = raw.license || 0;
             const house = raw.house || 0;
@@ -1348,8 +1375,8 @@
             const welfare = raw.welfare || 0;
             const leave = raw.leave || 0;
             const ss = raw.ss || 0;
-            const wht = raw.wht || 0;
-            const hasData = ['base','license','house','foodDays','allowanceDays','welfare','leave','ss','wht','ot15h','ot15m','ot20h','ot20m','ot30h','ot30m','ot60h','ot60m'].some(k => (raw[k] || 0) > 0);
+            const otherDed = raw.otherDed || 0;
+            const hasData = ['base','license','house','foodDays','allowanceDays','welfare','leave','ss','wht','otherDed','ot15h','ot15m','ot20h','ot20m','ot30h','ot30m','ot60h','ot60m'].some(k => (raw[k] || 0) > 0);
             const pvf = hasData ? (raw.pvf !== undefined ? raw.pvf : 600) : 0;
 
             const baseIncome = base + license + house + foodMoney + allowanceMoney + welfare;
@@ -1363,10 +1390,10 @@
             const totalOtHours = h15 + h20 + h30 + h60;
             const totalOtMoney = (h15 * 1.5 * hourlyRate) + (h20 * 2.0 * hourlyRate) + (h30 * 3.0 * hourlyRate) + (h60 * 6.0 * hourlyRate);
             const grossIncome = baseIncome + totalOtMoney;
-            const netIncome = grossIncome - leave - ss - pvf - wht;
+            const netIncome = grossIncome - leave - otherDed - ss - pvf;
 
             return { 
-                base, license, house, foodDays, foodMoney, allowanceDays, allowanceMoney, welfare, leave, ss, pvf, wht,
+                base, license, house, foodDays, foodMoney, allowanceDays, allowanceMoney, welfare, leave, otherDed, ss, pvf,
                 baseIncome, grossIncome, netIncome, totalOtHours, totalOtMoney, h15, h20, h30, h60 
             };
         }
@@ -1377,11 +1404,54 @@
             renderHero();
         }
 
+        function taxFromNet(t) {
+            const br = [[5000000,0.35,1265000],[2000000,0.30,365000],[1000000,0.25,115000],[750000,0.20,65000],[500000,0.15,27500],[300000,0.10,7500],[150000,0.05,0]];
+            for (const [lo, r, base] of br) if (t > lo) return (t - lo) * r + base;
+            return 0;
+        }
+        function annualTaxEstimate(g, ss, pvf, ex) {
+            const exp = Math.min(g * 0.5, 100000);
+            const lh = Math.min(Math.min(ex.life, 100000) + Math.min(ex.health, 25000), 100000);
+            const extra = (ex.spouse ? 60000 : 0) + ex.children * 30000 + Math.min(ex.parents, 4) * 30000
+                + lh + Math.min(ex.parentHealth, 15000) + Math.min(ex.mortgage, 100000) + ex.other;
+            const net = Math.max(0, g - exp - 60000 - Math.min(ss, 9000) - Math.min(pvf, g * 0.15, 500000) - extra);
+            return taxFromNet(net);
+        }
+        const isWhtManual = raw => raw.whtManual === undefined ? (raw.wht || 0) > 0 : !!raw.whtManual;
+        // ภาษีหัก ณ ที่จ่ายรายเดือนแบบประมาณการ: (ภาษีทั้งปีที่คาด - ภาษีที่หักไปแล้ว) / เดือนที่เหลือ
+        function autoWht(m, ov) {
+            const ex = readTaxExtra();
+            let withheld = Math.max(0, parseFloat(document.getElementById('withholdingTaxIn').value) || 0);
+            const prior = [];
+            for (let k = 0; k <= m; k++) {
+                const raw = (k === m && ov) ? ov : (yearlyData[k] || {});
+                const cur = calcCore(raw);
+                const rem = 12 - k;
+                let g = (cur.grossIncome - cur.leave) * rem, ss = cur.ss * rem, pvf = cur.pvf * rem;
+                prior.forEach(p => { g += p.grossIncome - p.leave; ss += p.ss; pvf += p.pvf; });
+                let w = cur.grossIncome > 0 ? Math.max(0, (annualTaxEstimate(g, ss, pvf, ex) - withheld) / rem) : 0;
+                w = Math.round(w * 100) / 100;
+                if (k === m) return w;
+                if (isWhtManual(raw)) w = raw.wht || 0;
+                withheld += w;
+                prior.push(cur);
+            }
+            return 0;
+        }
+        function calculateMonth(m) {
+            const raw = yearlyData[m] || {};
+            const c = calcCore(raw);
+            c.whtManual = isWhtManual(raw);
+            c.wht = c.whtManual ? (raw.wht || 0) : (c.grossIncome > 0 ? autoWht(m) : 0);
+            c.netIncome -= c.wht;
+            return c;
+        }
+
         function accumulate(upTo) {
             const t = { gross: 0, tax: 0, ss: 0, pvf: 0 };
             for (let i = 0; i <= upTo; i++) {
                 const c = calculateMonth(i);
-                t.gross += c.grossIncome; t.tax += c.wht; t.ss += c.ss; t.pvf += c.pvf;
+                t.gross += c.grossIncome - c.leave; t.tax += c.wht; t.ss += c.ss; t.pvf += c.pvf;
             }
             t.tax += Math.max(0, parseFloat(document.getElementById('withholdingTaxIn').value) || 0);
             return t;
@@ -1401,7 +1471,7 @@
             set('heroGross', f(c.grossIncome));
             set('heroOt', f(c.totalOtMoney));
             set('heroOtHours', `${c.totalOtHours.toFixed(1)} ชม.`);
-            set('heroDeduct', f(c.leave + c.ss + c.pvf + c.wht));
+            set('heroDeduct', f(c.leave + c.otherDed + c.ss + c.pvf + c.wht));
             set('heroYtd', document.getElementById('totalNet').innerText);
             const refund = document.getElementById('taxFinalLabel').innerText.includes('คืน');
             set('heroTaxLabel', refund ? 'ภาษีที่ควรได้คืนทั้งปี' : 'ภาษีที่ต้องจ่ายทั้งปี');
@@ -1504,7 +1574,7 @@
                 const c = calculateMonth(i);
                 totalBaseSum += c.baseIncome; totalHoursSum += c.totalOtHours;
                 totalOtSum += c.totalOtMoney; totalNetSum += c.netIncome;
-                totalSSSum += c.ss; totalGrossSum += c.grossIncome; totalPvfSum += c.pvf; totalWhtSum += c.wht;
+                totalSSSum += c.ss; totalGrossSum += c.grossIncome - c.leave; totalPvfSum += c.pvf; totalWhtSum += c.wht;
 
                 const tr = document.createElement('tr');
                 tr.tabIndex = 0; tr.setAttribute('role', 'button');
@@ -1542,6 +1612,7 @@
                             <div class="breakdown-box">
                                 <h4>รายการหักออก</h4>
                                 <div class="breakdown-item"><span>หักลางาน/อื่นๆ:</span> <span style="color:#e11d48;">- ${c.leave.toLocaleString()} ฿</span></div>
+                                <div class="breakdown-item"><span>หักอื่นๆ:</span> <span style="color:#e11d48;">- ${c.otherDed.toLocaleString()} ฿</span></div>
                                 <div class="breakdown-item"><span>หักประกันสังคม:</span> <span style="color:#e11d48;">- ${c.ss.toLocaleString()} ฿</span></div>
                                 <div class="breakdown-item"><span>หักสำรองเลี้ยงชีพ:</span> <span style="color:#e11d48;">- ${c.pvf.toLocaleString()} ฿</span></div>
                                 <div class="breakdown-item"><span>หักภาษีเงินได้:</span> <span style="color:#e11d48;">- ${c.wht.toLocaleString()} ฿</span></div>
@@ -1652,16 +1723,16 @@
             const m = parseInt(document.getElementById('monthSelect').value);
             const p = m > 0 && yearlyData[m - 1];
             if (!p) { showPopup("ไม่มีข้อมูลเดือนก่อนหน้า", "⚠️"); return; }
-            const map = {baseIn:'base', licenseIn:'license', houseIn:'house', welfareIn:'welfare', ssIn:'ss', pvfIn:'pvf', whtIn:'wht', foodDaysIn:'foodDays', allowanceDaysIn:'allowanceDays'};
+            const map = {baseIn:'base', licenseIn:'license', houseIn:'house', welfareIn:'welfare', ssIn:'ss', pvfIn:'pvf', whtIn:'wht', otherDedIn:'otherDed', foodDaysIn:'foodDays', allowanceDaysIn:'allowanceDays'};
             for (const [id, k] of Object.entries(map)) document.getElementById(id).value = p[k] ?? 0;
             markDirty(); updateOtDonutChart();
         };
 
         window.exportCSV = function() {
-            const rows = [['เดือน','เงินเดือน','ใบประกอบ','ที่พัก/อื่นๆ','ค่าอาหาร','เบี้ยเลี้ยง','สวัสดิการ','ชม.OT','เงิน OT','รายได้รวม','หักลา','ประกันสังคม','สำรองเลี้ยงชีพ','ภาษีเงินได้','รับสุทธิ']];
+            const rows = [['เดือน','เงินเดือน','ใบประกอบ','ที่พัก/อื่นๆ','ค่าอาหาร','เบี้ยเลี้ยง','สวัสดิการ','ชม.OT','เงิน OT','รายได้รวม','หักลา','หักอื่นๆ','ประกันสังคม','สำรองเลี้ยงชีพ','ภาษีเงินได้','รับสุทธิ']];
             for (let i = 0; i < 12; i++) {
                 const c = calculateMonth(i);
-                rows.push([monthsTH[i], c.base, c.license, c.house, c.foodMoney, c.allowanceMoney, c.welfare, c.totalOtHours.toFixed(2), c.totalOtMoney.toFixed(2), c.grossIncome.toFixed(2), c.leave, c.ss, c.pvf, c.wht, c.netIncome.toFixed(2)]);
+                rows.push([monthsTH[i], c.base, c.license, c.house, c.foodMoney, c.allowanceMoney, c.welfare, c.totalOtHours.toFixed(2), c.totalOtMoney.toFixed(2), c.grossIncome.toFixed(2), c.leave, c.otherDed, c.ss, c.pvf, c.wht, c.netIncome.toFixed(2)]);
             }
             const csv = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
             const a = document.createElement('a');
